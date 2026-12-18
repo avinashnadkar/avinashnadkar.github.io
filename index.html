@@ -52,7 +52,7 @@
         ]
     }
     </script>
-    <meta name="theme-color" content="#2b4cff">
+    <meta name="theme-color" content="#0b1436">
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="preload" href="assets/atkinson.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="styles.css">
@@ -95,7 +95,7 @@
 
     <main>
         <section id="home" class="hero">
-            <canvas class="traces" aria-hidden="true"></canvas>
+            <picture class="scene" aria-hidden="true"><source media="(max-aspect-ratio: 1/1)" srcset="assets/night-tall.webp" width="900" height="1912"><img src="assets/night-wide.webp" width="2200" height="1000" alt="" fetchpriority="high"></picture>
             <div class="hero-text">
                 <h1 class="name" aria-label="Avinash Nadkar"><span class="name-line" aria-hidden="true">Avinash</span> <span class="name-line" aria-hidden="true">Nadkar</span></h1>
                 <p class="role">AI Software Engineer</p>
@@ -139,12 +139,15 @@
         <section id="experience" class="experience" aria-labelledby="exp-title">
             <div class="wrap">
                 <h2 id="exp-title" class="title">Experience and education</h2>
+                <div class="journey">
+                <div class="road" aria-hidden="true"><svg class="rider" viewBox="0 0 60 150"><path class="rider-light" d="M27 96 2 150h56L33 96z"/><rect x="26" y="8" width="8" height="26" rx="4" fill="#05070f"/><rect x="26" y="78" width="8" height="26" rx="4" fill="#05070f"/><rect x="23" y="22" width="14" height="30" rx="7" fill="#8e1822"/><path d="M12 78q18 8 36 0" fill="none" stroke="#aab4d4" stroke-width="3" stroke-linecap="round"/><ellipse cx="30" cy="70" rx="9" ry="13" fill="#b3202c"/><ellipse cx="30" cy="52" rx="15" ry="10" fill="#1b1f2c"/><path d="M17 54 13 74M43 54l4 20" stroke="#1b1f2c" stroke-width="6" stroke-linecap="round"/><circle cx="30" cy="54" r="8" fill="#3a3f52"/><circle cx="30" cy="92" r="4" fill="#fff3cf"/></svg></div>
                 <ol class="deck">
                     <li class="slot" style="--n:0"><article class="card c-red" style="--r:-1.2deg"><div><h3>Software Engineer</h3><p class="co"><a href="https://www.stackbinary.io/" target="_blank" rel="noopener noreferrer">StackBinary</a></p><p class="when"><time datetime="2026-04">Apr 2026</time> to now</p></div></article></li>
                     <li class="slot" style="--n:1"><article class="card c-ice" style="--r:1deg"><div><h3>Full Stack Web Developer</h3><p class="co">Selec Controls</p><p class="when">Aug 2022 to Nov 2025</p></div><ul><li>Led the development of a Warehouse Management System using Java Spring MVC and Android, ensuring seamless integration and optimal performance.</li><li>Conceptualized and developed an automation platform with Node.js and React, streamlining tasks and enhancing productivity.</li><li>Demonstrated project ownership and flexibility by managing development, ensuring alignment with business needs and leveraging diverse technologies effectively.</li></ul></article></li>
                     <li class="slot" style="--n:2"><article class="card c-rhumba" style="--r:-0.8deg"><div><h3>Frontend Developer</h3><p class="co">Salesken</p><p class="when">Dec 2021 to Feb 2022</p></div><ul><li>Contributed as a fresher front-end developer, developing UI components and collaborating with the team to create intuitive user interfaces.</li><li>Created RESTful APIs to support frontend functionality, enhancing the overall functionality and interactivity of web applications.</li></ul></article></li>
                     <li class="slot" style="--n:3"><article class="card c-chestnut" style="--r:1.2deg"><div><h3>Full Stack Web Development</h3><p class="co">Masai School</p><p class="when">Dec 2021 to Aug 2022</p></div></article></li>
                 </ol>
+                </div>
             </div>
             <div class="reel" aria-hidden="true">
                 <p data-speed="-.35">Java Spring Boot Node.js Express React Redux Java Spring Boot Node.js</p>
@@ -198,13 +201,14 @@
         </section>
 
         <section id="contact" class="contact" aria-labelledby="contact-title">
-            <canvas class="pattern" aria-hidden="true"></canvas>
+            <picture class="scene" aria-hidden="true"><source media="(max-aspect-ratio: 1/1)" srcset="assets/dawn-tall.webp" width="900" height="1912"><img src="assets/dawn-wide.webp" width="2200" height="1000" alt="" loading="lazy"></picture>
             <div class="wrap contact-body">
                 <h2 id="contact-title">Hire me, from anywhere.</h2>
                 <p>I'm looking for remote software engineering and AI engineering roles. I'm based in Mumbai, Maharashtra, India.</p>
                 <a class="mail" href="mailto:avinashnadkar24@gmail.com">avinashnadkar24@gmail.com</a>
                 <div class="contact-actions">
                     <button type="button" class="btn btn-ember" data-copy="avinashnadkar24@gmail.com">Copy email</button>
+                    <button type="button" class="btn btn-line" data-ride>Ride my bike</button>
                     <a class="btn btn-line" href="AVINASH-NADKAR-Resume.pdf" download>Download résumé</a>
                 </div>
                 <ul class="social">
@@ -216,5 +220,6 @@
             <footer class="wrap">© 2026 Avinash Nadkar. <a href="https://github.com/avinashnadkar/avinashnadkar.github.io" target="_blank" rel="noopener noreferrer">View this site's source</a></footer>
         </section>
     </main>
+    <canvas class="weather" aria-hidden="true"></canvas>
 </body>
 </html>

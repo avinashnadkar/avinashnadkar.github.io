@@ -18,7 +18,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLYPHS } from './letters.js';
 
 const C = { haze: 0x111a3c, ink: 0x0a0f22, white: 0xe9e6df, sun: 0xd99a2b, mint: 0x1f5c45, pink: 0x8e1822, cobalt: 0x24409c };   // night, snow, brass, fir and oxblood
-const FILM = 20.5;
+const FILM = 20.5, TEAR = 2.9;                           // seconds
 const CHAPTERS = [0, 3, 6.9, 10.2, 14.3, 18.1];          // when each caption appears
 const ZONES = [0, 15, 30, 50, 70, 89];                    // where each chapter lives along x
 const RING = { x: 45, z: 0, a: 86, b: 46 };                // the loop road around the town
@@ -42,10 +42,36 @@ const SHOTS = [[0, -7, 11, 22, 0, 1], [1.5, -0.3, 1.6, 4.9, -0.75, 1.1], [2.6, -
 
 const CODE = ['const avinash = {', '  builds: ["AI agents", "web apps"],', '  plays: "football",', '  rides: "bikes",', '};', '', 'ship(avinash);'];
 
-export async function createWorld(canvas, onCaption, character) {
+// The rip between two worlds: a ragged, burning line that crosses the screen and leaves the canvas see-through behind it.
+const RIP = `
+    uniform float tear, clock, aspect;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+    float rip(vec2 p) {
+        float line = mix(-.45, aspect + .45, tear) + (p.y - .5) * .2 + (noise(vec2(p.y * 2.4, clock * .5)) - .5) * .34;
+        line += (noise(vec2(p.y * 9., clock * .9 + 7.)) - .5) * .13 + (noise(vec2(p.y * 38., clock * 1.6) + p.x * 5.) - .5) * .05;
+        return p.x - line;
+    }
+`;
+const BURN = `
+    if (tear > 0.) {
+        float d = rip(at), world = smoothstep(-.003, .003, d), reach = abs(d);
+        float core = exp(-reach * 85.), halo = exp(-reach * 10.) * (.5 + .7 * noise(at * 8. + vec2(0., -clock * 2.5)));
+        vec2 g = at * 24. + vec2(sin(at.y * 6. + clock) * .6, -clock * 3.2), cell = floor(g);
+        float h = hash(cell), ember = step(.8, h) * smoothstep(.2, .02, length(fract(g) - .5 - vec2(hash(cell + 3.), hash(cell + 9.)) * .5 + .25)) * exp(-reach * 5.) * (.6 + .4 * sin(clock * 14. + h * 90.));
+        vec3 fire = vec3(1., .07, .05) * halo * .85 + vec3(1., .66, .46) * core * 1.5 + vec3(1., .42, .16) * ember * 1.7;
+        vec3 lit = min(gl_FragColor.rgb * (1. - .55 * exp(-max(d, 0.) * 13.)) * world + fire, 1.);
+        gl_FragColor = vec4(lit, max(world, min(1., max(core, halo * .45))));
+    } else gl_FragColor.a = 1.;
+`;
+
+// Christmas things only come out in December and the first days of January.
+const christmas = (d = new Date()) => d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() < 7);
+
+export async function createWorld(canvas, onCaption, character, festive = christmas()) {
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(await character, '');
 
-    const renderer = new WebGLRenderer({ canvas, antialias: true });
+    const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.4 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -62,11 +88,16 @@ export async function createWorld(canvas, onCaption, character) {
     const lens = new EffectComposer(renderer, new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 2 }));
     const spill = new UnrealBloomPass(new Vector2(1, 1), 0.36, 0.5, 1.7);
     const spread = spill.setSize.bind(spill); spill.setSize = (x, y) => spread(x / 2, y / 2);   // a blur doesn't need every pixel
-    lens.addPass(new RenderPass(scene, camera)); lens.addPass(spill); lens.addPass(new OutputPass());
+    lens.addPass(new RenderPass(scene, camera)); lens.addPass(spill);
+    const print = new OutputPass(), rip = print.uniforms; Object.assign(rip, { tear: { value: 0 }, clock: { value: 0 }, aspect: { value: 1 } });
+    print.material.fragmentShader = print.material.fragmentShader.replace('void main() {', `${RIP}\n void main() { vec2 at = vec2(vUv.x * aspect, vUv.y);`)
+        .replace('texture2D( tDiffuse, vUv )', 'texture2D( tDiffuse, tear > 0. ? vUv + exp(-abs(rip(at)) * 14.) * .02 * (vec2(noise(at * 20. + clock * 3.), noise(at * 20. - clock * 3.)) - .5) : vUv )')
+        .replace(/\}\s*$/, `${BURN}}`);
+    lens.addPass(print);
     const hot = (color, k) => new Color(color).multiplyScalar(k);      // brighter than white, so the lens catches it
 
     /* Night, with a spotlight that follows him */
-    scene.add(new HemisphereLight(0x6f86e0, 0x1c2650, 0.5));
+    const heaven = new HemisphereLight(0x6f86e0, 0x1c2650, 0.5); scene.add(heaven);
     const sun = new DirectionalLight(0xa9c0ff, 0.6);
     sun.castShadow = true;
     sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
@@ -95,11 +126,12 @@ export async function createWorld(canvas, onCaption, character) {
     const face0 = paint(128, 128, g => { g.fillStyle = '#f4efe0'; g.fillRect(0, 0, 128, 128); [[40, 44, 22], [66, 36, 15], [78, 62, 18], [50, 74, 12], [88, 88, 9], [30, 72, 8], [64, 98, 7]].forEach(([x, y, q]) => { const f = g.createRadialGradient(x, y, 0, x, y, q); f.addColorStop(0, 'rgba(120,120,135,.6)'); f.addColorStop(1, 'rgba(120,120,135,0)'); g.fillStyle = f; g.fillRect(0, 0, 128, 128); }); });
     const moon = new Mesh(new CircleGeometry(2.1, 48), new MeshBasicMaterial({ map: face0, color: hot(0xffffff, 1.25), fog: false })); moon.position.set(30, 25, -98); moon.lookAt(0, 0, 0);
     sky.add(moon, dots([30, 25, -97], 0x7f93d8, 30, { fog: false, opacity: 0.35 }));
+    const ridges = [];
     // Two ridges of far forest, drawn as ragged silhouettes against the sky.
     [[96, 9, 0x1a2650, 1], [84, 5.2, 0x0d1533, 7]].forEach(([dist, tall, color, k]) => {
         const p = [], N = 1500, top = i => { const a = i / N * Math.PI * 2; return tall * (0.55 + 0.3 * Math.sin(a * 5 + k) + 0.18 * Math.sin(a * 11 + k * 3) + 0.08 * Math.sin(a * 23 + k)) + (i % 2 ? 0.25 * Math.abs(Math.sin(i * 7.3)) : 0.2 + 1.1 * Math.abs(Math.sin(i * 12.9 + k) * Math.sin(i * 4.7))); };
         for (let i = 0; i < N; i++) { const q = j => { const a = j / N * Math.PI * 2; return [Math.cos(a) * dist, Math.sin(a) * dist]; }, [ax, az] = q(i), [bx, bz] = q(i + 1), h = top(i), l = top((i + 1) % N); p.push(ax, -3, az, bx, -3, bz, bx, l, bz, ax, -3, az, bx, l, bz, ax, h, az); }
-        const m = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(p, 3)), new MeshBasicMaterial({ color, fog: false, side: DoubleSide })); m.frustumCulled = false; sky.add(m);
+        const m = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(p, 3)), new MeshBasicMaterial({ color, fog: false, side: DoubleSide })); m.frustumCulled = false; sky.add(m); ridges.push(m);
     });
     const beam = new Mesh(new CylinderGeometry(0.1, 2.3, 1, 48, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2), new ShaderMaterial({
         uniforms: { show: { value: 1 } }, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
@@ -205,7 +237,7 @@ export async function createWorld(canvas, onCaption, character) {
     }).flat());
     const needle = new MeshStandardMaterial({ map: bough, vertexColors: true, alphaTest: 0.35, side: DoubleSide, roughness: 0.9, envMapIntensity: 0.6 });
     needle.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); };
-    const BULBS = [0xffa63d, 0xffa63d, 0xff3b30, 0xffa63d, 0x3f8cff, 0xffa63d, 0x39d98a].map(c => new Color(c));        // mostly warm white
+    const BULBS = (festive ? [0xffa63d, 0xffa63d, 0xff3b30, 0xffa63d, 0x3f8cff, 0xffa63d, 0x39d98a] : [0xffa63d]).map(c => new Color(c));        // mostly warm white
     const string = odd => mergeGeometries(tips.filter((_, i) => i % 2 === odd).map(([x, y, z], i) => {
         const g = new OctahedronGeometry(0.026).translate(x, y, z), c = BULBS[(i * 3 + odd) % BULBS.length];
         return g.setAttribute('color', new Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => c.toArray()).flat(), 3));
@@ -237,7 +269,8 @@ export async function createWorld(canvas, onCaption, character) {
     const panes = instanced(new CylinderGeometry(0.22, 0.14, 0.48, 4).rotateY(Math.PI / 4).translate(0, 3.12, 0), new MeshBasicMaterial({ color: hot(0xffb866, 3.2) }), LAMPS.length); panes.castShadow = false;
     const pools = instanced(new PlaneGeometry(8.5, 8.5).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: 0xff9a42, map: blob, transparent: true, opacity: 0.2, blending: AdditiveBlending, depthWrite: false }), LAMPS.length); pools.castShadow = pools.receiveShadow = false;
     LAMPS.forEach(([x, z], i) => { dummy.position.set(x, 0, z); dummy.updateMatrix(); [posts, panes].forEach(m => m.setMatrixAt(i, dummy.matrix)); dummy.position.y = 0.05; dummy.updateMatrix(); pools.setMatrixAt(i, dummy.matrix); });
-    scene.add(dots(LAMPS.flatMap(([x, z]) => [x, 3.12, z]), 0xffa550, 3, { opacity: 0.3 }), dots(PATCH.flatMap(([x, z]) => [x, 0.3, z + 0.3]), 0xff7a1a, 1, { opacity: 0.3 }));
+    scene.add(dots(LAMPS.flatMap(([x, z]) => [x, 3.12, z]), 0xffa550, 3, { opacity: 0.3 }));
+    if (festive) scene.add(dots(PATCH.flatMap(([x, z]) => [x, 0.3, z + 0.3]), 0xff7a1a, 1, { opacity: 0.3 }));
     const glows = [0, 1, 2].map(() => { const l = new PointLight(0xffb15c, 0, 13, 1.7); scene.add(l); return l; });   // real light only where he is
 
     /* Snowfall */
@@ -249,7 +282,7 @@ export async function createWorld(canvas, onCaption, character) {
     const set = (m, i, x, y, z, s, sy = s, turn = x) => { dummy.position.set(x, y, z); dummy.rotation.set(0, turn, 0); dummy.scale.set(s, sy, s); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
     function scenery(fx, fz, t) {
         let all = 0, r = 0, g = 0;
-        const lantern = (x, z, size, turn) => { [gourds, faces, stems].forEach(m => set(m, g, x, 0, z, size, undefined, turn)); g++; };
+        const lantern = (x, z, size, turn) => { if (!festive) return; [gourds, faces, stems].forEach(m => set(m, g, x, 0, z, size, undefined, turn)); g++; };
         PATCH.forEach(([x, z], i) => lantern(x, z, 0.5 + i % 3 * 0.16, Math.sin(i * 2) * 0.5));
         for (const k of trees) {
             const x = near(k.x, fx), z = near(k.z, fz - 18), front = smooth((9 - (z - fz)) / 6) * smooth((z - fz + 35) / 7);   // trees between him and the camera duck out of the way
@@ -259,7 +292,7 @@ export async function createWorld(canvas, onCaption, character) {
             [trunks, ...crowns].forEach((m, i) => set(m, all, x, 0, z, k.s * front, undefined, i === 4 ? 0 : k.x)); all++;
             if (k.gift) lantern(x + k.s, z + k.s * 0.8, 0.62 * front, Math.sin(k.x) * 0.5);
         }
-        trunks.count = all; crowns.forEach(m => { m.count = all; }); [gourds, faces, stems].forEach(m => { m.count = g; });
+        trunks.count = all; crowns.forEach((m, i) => { m.count = i < 3 || festive ? all : 0; }); [gourds, faces, stems].forEach(m => { m.count = g; });
         for (const k of stones) { const x = near(k.x, fx), z = near(k.z, fz - 18); if (!inTown(x, z) && offRing(x, z) > 3) set(rocks, r++, x, k.s * 0.3, z, k.s, k.s * 0.7, k.x); }
         rocks.count = r;
         [trunks, rocks, gourds, faces, stems, ...crowns].forEach(m => { m.instanceMatrix.needsUpdate = true; });
@@ -394,7 +427,7 @@ export async function createWorld(canvas, onCaption, character) {
     const wedge = new Shape(); wedge.moveTo(0, 0); wedge.lineTo(3, 0); wedge.lineTo(3, RISE); wedge.closePath();
     const boards = wood.clone(); boards.wrapS = boards.wrapT = RepeatWrapping; boards.repeat.set(0.5, 1.2); const planks = new MeshStandardMaterial({ map: boards, color: 0x75706c, roughness: 0.9 });
     const slope = new ExtrudeGeometry(wedge, { depth: HALF * 2, bevelEnabled: false });
-    RAMPS.forEach(({ x, z }, i) => { const m = add(scene, slope, planks, x, 0.01, z - HALF); if (!i) popIn(m, 14.2); });
+    const ramps = RAMPS.map(({ x, z }, i) => { const m = add(scene, slope, planks, x, 0.01, z - HALF); if (!i) popIn(m, 14.2); return m; });
     const groundAt = (x, z) => { const r = RAMPS.find(r => Math.abs(z - r.z) < HALF && x > r.x && x < r.x + 3); return r ? (x - r.x) / 3 * RISE : 0; };
 
     const bike = new Group(); scene.add(bike); bike.rotation.order = 'YXZ';   // forward is +z, like the character
@@ -691,7 +724,34 @@ export async function createWorld(canvas, onCaption, character) {
         sun.position.set(focus.x - 11, 13, focus.z + 9); sun.target.position.copy(focus);
     }
 
-    let pace = 0.016, mode = '', zone = -1, chapter = -1, w = 0, h = 0, id = 0, prev = 0, clock = 0, finish = () => {};
+    /* Photographs for the page: the same street at night and at sunrise, in the film's own framing */
+    function still(dt) {
+        const tall = camera.aspect < 1, dawn = mode === 'dawn', fx = tall ? 81.2 : 78.4, at = fx + (tall ? 0.1 : 2.9), z = 0.9;
+        // He belongs to the film. The page shows his bike, waiting.
+        hero.visible = sign.visible = false; [...ramps, ...loose.map(p => p.o)].forEach(o => { o.visible = false; });
+        bike.position.set(at, 0, z); bike.rotation.set(0, -Math.PI / 2 + 0.5, -0.12);
+        stage(dawn, dawn ? 9 : dt); light(at, 0, z); lamp.intensity = 0;
+        focus.set(fx, 0, 0);
+        camera.position.set(fx, tall ? 2.6 : 2.2, tall ? 15.5 : 9.6); camera.lookAt(fx, tall ? 3.8 : 2.7, 0);
+        botGo(1, dt, V(at - 1.1, 1.95, z - 0.3));
+        ambient(clock, 99, dt);
+        if (!dawn) return;
+        beam.visible = false; spot.intensity = 90; rim.intensity = 60;
+        glows.forEach(l => { l.intensity *= 0.3; }); falling.visible = false;
+        sun.position.set(at + 7, 5.5, -15); sun.target.position.set(at, 0, 0);
+    }
+    function sunrise() {
+        sky.material.map = paint(4, 512, g => { const f = g.createLinearGradient(0, 0, 0, 512); [[0, '#0b1436'], [0.3, '#16204f'], [0.38, '#3a3672'], [0.44, '#93587f'], [0.475, '#e98a6c'], [0.5, '#ffc98a'], [1, '#c79aa0']].forEach(([at, c]) => f.addColorStop(at, c)); g.fillStyle = f; g.fillRect(0, 0, 4, 512); });
+        sky.children.forEach(c => { if (c.isPoints) c.visible = false; });
+        moon.material = new MeshBasicMaterial({ color: hot(0xffd9a0, 2.6), fog: false }); moon.position.set(10, 7.5, -99); moon.scale.setScalar(1.7); moon.lookAt(0, 0, 0);
+        sky.add(dots([10, 7.5, -98], 0xffa860, 90, { fog: false, opacity: 0.55 }));
+        ridges.forEach((m, i) => m.material.color.set(i ? 0x2d2850 : 0x7a5478));
+        scene.fog.color.set(0xb88a9a); scene.fog.near = 26; scene.fog.far = 80;
+        heaven.color.set(0xffc7a8); heaven.groundColor.set(0x5a5f9c); heaven.intensity = 1.25;
+        sun.color.set(0xffa868); sun.intensity = 3.2; scene.environmentIntensity = 0.3;
+    }
+
+    let torn = null, pace = 0.016, mode = '', zone = -1, chapter = -1, w = 0, h = 0, id = 0, prev = 0, clock = 0, finish = () => {};
     const tick = now => {
         if (canvas.clientWidth !== w || canvas.clientHeight !== h) {
             w = canvas.clientWidth; h = canvas.clientHeight;
@@ -708,7 +768,12 @@ export async function createWorld(canvas, onCaption, character) {
             if (next !== chapter) tell(chapter = next, clock);
             ambient(clock, clock, dt);
             if (clock >= FILM) finish();
-        } else { ride(clock, dt); ambient(clock, 99, dt); }
+        } else if (mode === 'ride') { ride(clock, dt); ambient(clock, 99, dt); }
+        else still(dt);
+        if (torn) {
+            torn.at += dt; rip.tear.value = Math.max(0.0001, torn.at / TEAR); rip.clock.value = torn.at; rip.aspect.value = camera.aspect;
+            if (torn.at >= TEAR) { torn.done(); return; }
+        }
         lens.render(dt);
         id = requestAnimationFrame(tick);
     };
@@ -726,6 +791,9 @@ export async function createWorld(canvas, onCaption, character) {
             canvas.style.touchAction = 'none';
             start('ride');
         },
+        still(kind) { if (kind === 'dawn') sunrise(); start(kind); },
+        // Rips this world away from left to right. Whatever is behind the canvas shows through.
+        tear() { listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn)); input.keys.clear(); input.drag = null; return new Promise(done => { torn = { at: 0, done }; }); },
         stop() {
             cancelAnimationFrame(id); finish();
             listeners.forEach(([el, ev, fn]) => el.removeEventListener(ev, fn));

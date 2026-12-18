@@ -37,7 +37,7 @@ $('[data-copy]').addEventListener('click', e => copy(e.currentTarget.dataset.cop
 
 {
     const root = document.documentElement, box = $('.titles'), caption = $('.titles-caption'), hintText = $('.titles-hint');
-    const skip = $('.titles-skip'), rideNow = $('.titles-ride'), replay = $('[data-replay]'), rideLink = $('[data-ride]');
+    const skip = $('.titles-skip'), rideNow = $('.titles-ride'), replay = $('[data-replay]'), rideLinks = $$('[data-ride]');
     const behind = $$('body > *').filter(el => el !== box && el.tagName !== 'SCRIPT');
     const chapters = [
         ["Hi, I'm Avinash", 'Welcome to my world', '#about', 'About me'],
@@ -123,118 +123,75 @@ $('[data-copy]').addEventListener('click', e => copy(e.currentTarget.dataset.cop
         clearTimeout(skipTimer);
         skip.removeEventListener('click', leave);
         removeEventListener('keydown', onKey);
-        box.classList.add('is-leaving');
+        box.classList.add(world ? 'is-tearing' : 'is-leaving');      // with a world on screen, rip it open; otherwise just fade
         root.classList.remove('intro');
         behind.forEach(el => { el.inert = false; });
         if (goTo) $(goTo).scrollIntoView();
-        setTimeout(() => { world?.stop(); box.classList.remove('is-leaving', 'is-running'); busy = window.introRunning = false; }, 950);
+        await (world ? world.tear() : new Promise(r => setTimeout(r, 950)));
+        world?.stop();
+        box.classList.remove('is-leaving', 'is-running', 'is-tearing');
+        busy = window.introRunning = false;
     }
     if (startIntro) open('film');
-    if (calm) replay.hidden = rideLink.hidden = true;
+    if (calm) [replay, ...rideLinks].forEach(b => { b.hidden = true; });
     replay.addEventListener('click', () => { scrollTo(0, 0); open('film'); });
-    rideLink.addEventListener('click', () => open('ride'));
+    rideLinks.forEach(b => b.addEventListener('click', () => open('ride')));
 }
 
-/* ---------- Circuit traces behind the hero ---------- */
+/* ---------- Weather: one quiet layer of stars and snow behind the whole page ---------- */
 
 const hero = $('.hero');
 {
-    const canvas = $('.traces');
-    let ctx, w, h, routes = [], pulses = [], born = performance.now();
-
-    // Rounds the corners of a polyline into dense points, so a pulse can ride along it by distance.
-    function route(corners, r = 22) {
-        const pts = [corners[0]];
-        for (let i = 1; i < corners.length - 1; i++) {
-            const [a, b, c] = [corners[i - 1], corners[i], corners[i + 1]];
-            const da = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, dc = Math.hypot(c[0] - b[0], c[1] - b[1]) || 1;
-            const ra = Math.min(r, da / 2), rc = Math.min(r, dc / 2);
-            const p = [b[0] + (a[0] - b[0]) / da * ra, b[1] + (a[1] - b[1]) / da * ra];
-            const q = [b[0] + (c[0] - b[0]) / dc * rc, b[1] + (c[1] - b[1]) / dc * rc];
-            for (let t = 0; t <= 1; t += 0.2) pts.push([0, 1].map(k => (1 - t) ** 2 * p[k] + 2 * t * (1 - t) * b[k] + t * t * q[k]));
-        }
-        pts.push(corners.at(-1));
-        const path = new Path2D();
-        let length = 0;
-        const at = pts.map((p, i) => {
-            path[i ? 'lineTo' : 'moveTo'](p[0], p[1]);
-            if (i) length += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-            return length;
-        });
-        return { path, pts, at, length };
-    }
-    const head = (r, d) => {
-        const i = Math.max(1, r.at.findIndex(l => l >= d));
-        const t = (d - r.at[i - 1]) / (r.at[i] - r.at[i - 1] || 1);
-        return [0, 1].map(k => r.pts[i - 1][k] + (r.pts[i][k] - r.pts[i - 1][k]) * t);
+    const canvas = $('.weather'), contact = $('.contact');
+    const rand = n => Math.random() * n;
+    let ctx, w, h, stars = [], flakes = [], prev = 0, scrollWas = scrollY, gust = 0, pointer = null, id = 0;
+    const layout = () => {
+        w = canvas.clientWidth; h = canvas.clientHeight;
+        const dpr = Math.min(devicePixelRatio || 1, 1.5);
+        canvas.width = w * dpr; canvas.height = h * dpr;
+        ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const room = Math.min(1.6, w * h / 900000);
+        stars = Array.from({ length: 60 + 90 * room | 0 }, () => ({ x: rand(w), y: rand(h), r: 0.5 + rand(1) ** 3 * 1.3, p: rand(6.3) }));
+        flakes = Array.from({ length: 26 + 46 * room | 0 }, () => { const z = rand(1); return { x: rand(w), y: rand(h), z, r: 0.8 + z * 2, vx: 0, p: rand(6.3) }; });
     };
-
-    function layout() {
-        [ctx, w, h] = fit(canvas);
-        const u = Math.min(w, 1500), lane = y => h * y;
-        const jog = (y1, y2, x) => { const d = Math.abs(lane(y2) - lane(y1)); return [[-20, lane(y1)], [x, lane(y1)], [x + d, lane(y2)], [w + 20, lane(y2)]]; };
-        const step = jog(0.2, 0.1, u * 0.14);
-        routes = [
-            route([step[0], step[1], step[2], [w * 0.78, lane(0.1)], [w * 0.78, lane(0.3)], [w + 20, lane(0.3)]]),
-            route([[-20, lane(0.4)], [w * 0.17, lane(0.4)], [w * 0.17, lane(0.57)], [w * 0.62, lane(0.57)], [w * 0.62 + h * 0.1, lane(0.47)], [w + 20, lane(0.47)]]),
-            route([[-20, lane(0.1)], [w * 0.03, lane(0.1)], [w * 0.03 + h * 0.12, -20]]),
-            route([[w * 0.86, h + 20], [w * 0.86, lane(0.75)], [w * 0.86 + h * 0.08, lane(0.67)], [w + 20, lane(0.67)]]),
-            route([[-20, lane(0.69)], [w * 0.3, lane(0.69)], [w * 0.3 + h * 0.06, lane(0.63)], [w + 20, lane(0.63)]]),
-        ];
-    }
-
-    const fire = (r, speed) => { if (pulses.length < 14) pulses.push({ r, d: 0, speed }); };
-    let next = 0, prev = 0;
-
     const draw = t => {
-        const dt = Math.min(40, t - prev || 16); prev = t;
-        ctx.clearRect(0, 0, w, h);
-        ctx.lineWidth = 1;
-        const grown = calm ? 1 : clamp((t - born) / 1500, 0, 1);
-        ctx.strokeStyle = 'rgba(255,255,255,.24)';
-        for (const r of routes) {
-            ctx.setLineDash([r.length * (1 - (1 - grown) ** 3), r.length * 2]);
-            ctx.stroke(r.path);
+        const dt = Math.min(3, (t - prev) / 16.7 || 1), top = scrollY; prev = t;
+        gust += (clamp(top - scrollWas, -50, 50) - gust) * 0.15; scrollWas = top;
+        const night = clamp(top / h * 1.6 - 0.5, 0, 1), dawn = clamp(1.1 - contact.getBoundingClientRect().top / h, 0, 1);
+        ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#fff';
+        if (night > dawn) for (const s of stars) {
+            ctx.globalAlpha = (night - dawn) * (0.5 + 0.35 * Math.sin(t / 900 + s.p));
+            ctx.beginPath(); ctx.arc(s.x, ((s.y - top * 0.06) % h + h) % h, s.r, 0, 7); ctx.fill();
         }
-        if (calm) return false;
-
-        if (t > next) { fire(routes[Math.random() * routes.length | 0], 0.5 + Math.random() * 0.3); next = t + 1500; }
-        pulses = pulses.filter(p => {
-            p.d += p.speed * dt;
-            const tail = 130, end = Math.min(p.d, p.r.length), start = Math.max(0, p.d - tail);
-            if (start >= p.r.length) return false;
-            ctx.setLineDash([end - start, 1e5]);
-            ctx.lineDashOffset = -start;
-            ctx.strokeStyle = 'rgba(255,255,255,.95)';
-            ctx.lineWidth = 1.6;
-            ctx.stroke(p.r.path);
-            ctx.lineDashOffset = 0; ctx.lineWidth = 1;
-            if (p.d < p.r.length) {
-                const [x, y] = head(p.r, p.d), glow = ctx.createRadialGradient(x, y, 0, x, y, 22);
-                glow.addColorStop(0, 'rgba(255,208,46,1)'); glow.addColorStop(.25, 'rgba(255,208,46,.4)'); glow.addColorStop(1, 'rgba(255,208,46,0)');
-                ctx.fillStyle = glow;
-                ctx.fillRect(x - 22, y - 22, 44, 44);
+        for (const f of flakes) {
+            if (!calm) {
+                if (pointer) { const dx = f.x - pointer[0], d = Math.hypot(dx, f.y - pointer[1]); if (d < 130) f.vx += dx / (d + 1) * (1 - d / 130) * 0.6 * dt; }
+                f.vx *= 0.96 ** dt;
+                f.x = (f.x + (Math.sin(t / 1400 + f.p) * 0.35 + f.vx) * dt + w) % w;
+                f.y = ((f.y + (0.35 + f.z * 0.9) * dt - gust * f.z * 0.35) % h + h) % h;
             }
-            return true;
-        });
+            ctx.globalAlpha = (0.2 + f.z * 0.5) * (1 - dawn * 0.6);
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 7); ctx.fill();
+        }
     };
-
+    // Rests while the 3D world covers the page or the tab is in the background.
+    const tick = t => { id = requestAnimationFrame(tick); if (!document.documentElement.classList.contains('intro')) draw(t); };
     layout();
-    const wake = loop(hero, draw);
-    new ResizeObserver(() => { layout(); wake(); }).observe(canvas);
+    if (calm) { const still = () => draw(0); still(); addEventListener('scroll', still, { passive: true }); }
+    else id = requestAnimationFrame(tick);
+    let wide = innerWidth;
+    addEventListener('resize', () => { if (innerWidth !== wide || canvas.clientHeight > h * 1.25) { wide = innerWidth; layout(); if (calm) draw(0); } });   // a phone's address bar sliding away is not a new layout
+    addEventListener('pointermove', e => { pointer = [e.clientX, e.clientY]; }, { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { pointer = null; });
+    addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') pointer = null; });
+    addEventListener('pointercancel', () => { pointer = null; });
+}
 
-    let lastFire = 0;
-    hero.addEventListener('pointermove', e => {
-        const b = hero.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
-        if (e.timeStamp - lastFire < 420) return;
-        const near = routes.find(r => r.pts.some((p, i) => {
-            const q = r.pts[i + 1];
-            if (!q) return false;
-            const dx = q[0] - p[0], dy = q[1] - p[1], k = clamp(((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-            return Math.hypot(p[0] + dx * k - x, p[1] + dy * k - y) < 34;
-        }));
-        if (near) { fire(near, 1.1); lastFire = e.timeStamp; }
-    });
+/* ---------- Experience: each street lamp lights up as the bike reaches it ---------- */
+
+{
+    const lamps = new IntersectionObserver(entries => entries.forEach(e => e.target.classList.toggle('is-lit', e.isIntersecting || e.boundingClientRect.top < 0)), { rootMargin: '0px 0px -42% 0px' });
+    $$('.deck .slot').forEach(s => lamps.observe(s));
 }
 
 /* ---------- Name: letters lose weight near the pointer ---------- */
@@ -426,8 +383,8 @@ const demos = {
 
     shop(el) {
         const items = [
-            ['Soap', '<rect x="14" y="92" width="92" height="58" rx="20" fill="#ffffff"/><rect x="32" y="110" width="56" height="22" rx="11" fill="#2b4cff"/>'],
-            ['Lotion', '<path d="M52 30h30v8H66v16H52z" fill="#0c1440"/><rect x="28" y="54" width="64" height="96" rx="14" fill="#2b4cff"/><rect x="28" y="88" width="64" height="30" fill="#ffffff"/>'],
+            ['Soap', '<rect x="14" y="92" width="92" height="58" rx="20" fill="#ffffff"/><rect x="32" y="110" width="56" height="22" rx="11" fill="#24409c"/>'],
+            ['Lotion', '<path d="M52 30h30v8H66v16H52z" fill="#0c1440"/><rect x="28" y="54" width="64" height="96" rx="14" fill="#24409c"/><rect x="28" y="88" width="64" height="30" fill="#ffffff"/>'],
             ['Candle', '<path d="M60 44c12 14 10 26 0 26s-12-12 0-26z" fill="#ffd02e"/><rect x="58" y="68" width="4" height="16" fill="#0c1440"/><rect x="20" y="82" width="80" height="68" rx="10" fill="#0c1440"/><rect x="20" y="104" width="80" height="24" fill="#ffffff"/>'],
         ];
         el.innerHTML = `<div class="shelf">${items.map(([name, art]) => `<button type="button" aria-label="Add ${name} to cart"><svg viewBox="0 0 120 152" aria-hidden="true">${art}</svg>Add ${name.toLowerCase()}</button>`).join('')}</div>
@@ -487,7 +444,7 @@ const demos = {
                 ctx.fillRect(x - step * .32, y(Math.max(b.o, b.c)), step * .64, Math.max(2, Math.abs(y(b.o) - y(b.c))));
             });
             ctx.globalAlpha = 1;
-            [[4, '#0c1440'], [11, '#2b4cff']].forEach(([n, color]) => {
+            [[4, '#0c1440'], [11, '#24409c']].forEach(([n, color]) => {
                 ctx.beginPath();
                 bars.forEach((_, i) => ctx[i ? 'lineTo' : 'moveTo'](step * (i + .5), y(average(i, n))));
                 ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
@@ -497,7 +454,7 @@ const demos = {
                 if (now === before) continue;
                 const x = step * (i + .5), s = now ? 1 : -1, at = now ? Math.min(h - 12, y(bars[i].l) + 8) : Math.max(12, y(bars[i].h) - 8);
                 ctx.beginPath(); ctx.moveTo(x, at); ctx.lineTo(x - 6, at + 10 * s); ctx.lineTo(x + 6, at + 10 * s);
-                ctx.fillStyle = now ? '#2b4cff' : '#0c1440'; ctx.fill();
+                ctx.fillStyle = now ? '#24409c' : '#0c1440'; ctx.fill();
             }
             label.textContent = hover < 0 ? 'Hover or tap a candle' : `Open ${bars[hover].o.toFixed(1)}, close ${bars[hover].c.toFixed(1)}`;
         };
@@ -531,44 +488,9 @@ const demos = {
     $$('.project-cards .slot').forEach(slot => near.observe(slot));
 }
 
-/* ---------- Contact: a field of code tags that lights up around the pointer ---------- */
+/* ---------- Contact: fetch the sunrise while the projects are on screen, so it is there on arrival ---------- */
 
 {
-    const section = $('.contact'), canvas = $('.pattern');
-    const unit = new Path2D('M34 22 6 50l28 28M94 22l28 28-28 28M74 12 54 88');   // </>
-    let ctx, w, h, tiles = [], size, pointer = null, waveAt = 0;
-    const layout = () => {
-        [ctx, w, h] = fit(canvas);
-        size = w < 700 ? 58 : 84;
-        tiles = [];
-        for (let y = size * .2; y < h; y += size) for (let x = size * .2; x < w; x += size) tiles.push({ x, y, v: 0 });
-    };
-    const draw = t => {
-        waveAt ||= t;
-        const front = (t - waveAt) * 1.1;
-        let busy = !calm && front < w + h + 400;
-        ctx.clearRect(0, 0, w, h);
-        for (const tile of tiles) {
-            const cx = tile.x + size * .35, cy = tile.y + size * .3;
-            let goal = pointer ? clamp(1.15 - Math.hypot(pointer[0] - cx, pointer[1] - cy) / (size * 3), 0, 1) : 0;
-            if (!calm) goal = Math.max(goal, clamp(1 - Math.abs(front - cx - cy) / 220, 0, 1) * .8);
-            tile.v += (goal - tile.v) * (goal > tile.v ? .22 : .045);
-            if (Math.abs(goal - tile.v) > .004) busy = true;
-            ctx.save();
-            ctx.translate(tile.x, tile.y);
-            ctx.scale(size * .0056, size * .0056);
-            ctx.strokeStyle = tile.v > .02 ? `rgba(255,208,46,${.14 + tile.v * (w < 700 ? .35 : .6)})` : 'rgba(255,255,255,.14)';
-            ctx.lineWidth = 9; ctx.lineCap = ctx.lineJoin = 'round';
-            ctx.stroke(unit);
-            ctx.restore();
-        }
-        return busy;
-    };
-    layout();
-    const wake = loop(canvas, draw);
-    new ResizeObserver(() => { layout(); wake(); }).observe(canvas);
-    const aim = e => { const b = canvas.getBoundingClientRect(); pointer = [e.clientX - b.left, e.clientY - b.top]; wake(); };
-    section.addEventListener('pointermove', aim);
-    section.addEventListener('pointerdown', aim);
-    section.addEventListener('pointerleave', () => { pointer = null; wake(); });
+    const early = new IntersectionObserver(([e]) => { if (e.isIntersecting) { $('.contact img').loading = 'eager'; early.disconnect(); } });
+    early.observe($('#projects'));
 }
