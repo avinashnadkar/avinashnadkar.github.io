@@ -1,6 +1,6 @@
 # Avinash Nadkar
 
-> Official portfolio of Avinash Nadkar, a software engineer and AI developer based in Mumbai, India.
+> Official portfolio of Avinash Nadkar, an AI software engineer based in Mumbai, India.
 
 Avinash builds scalable full-stack applications, automation platforms, AI agents, and retrieval-augmented generation systems. His core technologies include Java, Spring Boot, Node.js, React, LangChain, LangGraph, LangSmith, vector databases, and MLOps.
 
