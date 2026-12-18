@@ -63,11 +63,12 @@
             var seen; try { seen = sessionStorage.getItem('intro'); } catch (e) {}
             if (seen || location.hash || !window.WebGL2RenderingContext || (navigator.connection || {}).saveData || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
             root.classList.add('intro');
-            setTimeout(function () { if (!window.introRunning) root.classList.remove('intro'); }, 7000);
+            // Only a safety net for a script that never arrives. A slow first download must not cancel the intro.
+            setTimeout(function () { if (!window.introRunning) root.classList.remove('intro'); }, 25000);
         })(document.documentElement);
     </script>
     <script src="analytics.js" defer></script>
-    <script src="script.js" type="module"></script>
+    <script src="script.js" type="module" onerror="document.documentElement.classList.remove('intro')"></script>
 </head>
 <body>
     <a class="skip" href="#about">Skip to content</a>
@@ -76,7 +77,7 @@
         <canvas aria-hidden="true"></canvas>
         <div class="titles-caption" aria-live="polite"></div>
         <p class="titles-load">Building my world</p>
-        <div class="titles-actions"><span class="titles-hint"></span><button type="button" class="btn btn-ember titles-ride" hidden>Ride my bike</button><button type="button" class="btn btn-chalk titles-skip">Skip intro</button></div>
+        <div class="titles-actions"><span class="titles-hint"></span><button type="button" class="btn btn-ember titles-ride" hidden>Ride my bike</button><button type="button" class="btn btn-chalk titles-skip" hidden>Skip intro</button></div>
     </div>
 
     <header class="top">
@@ -143,7 +144,6 @@
                     <li class="slot" style="--n:1"><article class="card c-ice" style="--r:1deg"><div><h3>Full Stack Web Developer</h3><p class="co">Selec Controls</p><p class="when">Aug 2022 to Nov 2025</p></div><ul><li>Led the development of a Warehouse Management System using Java Spring MVC and Android, ensuring seamless integration and optimal performance.</li><li>Conceptualized and developed an automation platform with Node.js and React, streamlining tasks and enhancing productivity.</li><li>Demonstrated project ownership and flexibility by managing development, ensuring alignment with business needs and leveraging diverse technologies effectively.</li></ul></article></li>
                     <li class="slot" style="--n:2"><article class="card c-rhumba" style="--r:-0.8deg"><div><h3>Frontend Developer</h3><p class="co">Salesken</p><p class="when">Dec 2021 to Feb 2022</p></div><ul><li>Contributed as a fresher front-end developer, developing UI components and collaborating with the team to create intuitive user interfaces.</li><li>Created RESTful APIs to support frontend functionality, enhancing the overall functionality and interactivity of web applications.</li></ul></article></li>
                     <li class="slot" style="--n:3"><article class="card c-chestnut" style="--r:1.2deg"><div><h3>Full Stack Web Development</h3><p class="co">Masai School</p><p class="when">Dec 2021 to Aug 2022</p></div></article></li>
-                    <li class="slot" style="--n:4"><article class="card c-sand" style="--r:-1deg"><div><h3>Web &amp; Software Engineering</h3><p class="co">St. Angelos Institute</p><p class="when">Dec 2016 to Dec 2019</p></div></article></li>
                 </ol>
             </div>
             <div class="reel" aria-hidden="true">

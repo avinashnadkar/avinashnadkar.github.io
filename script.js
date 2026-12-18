@@ -21,7 +21,7 @@ function fit(canvas) {
 }
 
 const touch = matchMedia('(hover: none)').matches;
-const loadScene = () => import('./assets/scene.js');       // three.js is only fetched for the intro and the ride
+const loadScene = () => import('./assets/scene.js').catch(() => import('./assets/scene.js?retry'));       // three.js is only fetched for the intro and the ride
 const startIntro = document.documentElement.classList.contains('intro');
 
 async function copy(text, button, done) {
@@ -48,7 +48,12 @@ $('[data-copy]').addEventListener('click', e => copy(e.currentTarget.dataset.cop
         ['AI Software Engineer', "Let's build something together", '#contact', 'Get in touch'],
         ['Open country', 'No walls, just ride', '', 'Back to town'],
     ];
-    let busy = false;
+    let busy = false, skipTimer = 0;
+    const showSkip = ms => { clearTimeout(skipTimer); skip.hidden = ms > 0; if (ms) skipTimer = setTimeout(() => { skip.hidden = false; }, ms); };
+    const getCharacter = () => fetch('./assets/avinash.glb').then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('Character missing'))));
+
+    // Only a film that played, or was skipped, counts as seen. After a failed load the next visit tries again.
+    const seen = () => { try { sessionStorage.setItem('intro', 'seen'); } catch { /* Private mode */ } };
 
     async function open(mode) {
         if (busy) return;
@@ -73,6 +78,7 @@ $('[data-copy]').addEventListener('click', e => copy(e.currentTarget.dataset.cop
             mode = 'ride';
             rideNow.hidden = true;
             skip.textContent = 'Back to site';
+            showSkip(0);
             hintText.textContent = touch ? 'Drag to ride, tap to hop' : 'Arrow keys or drag to ride, space to hop';
             caption.replaceChildren();
             world.ride();
@@ -84,6 +90,7 @@ $('[data-copy]').addEventListener('click', e => copy(e.currentTarget.dataset.cop
         hintText.textContent = '';
         rideNow.hidden = true;
         skip.textContent = mode === 'ride' ? 'Back to site' : 'Skip intro';
+        showSkip(mode === 'ride' ? 0 : 8000);               // a way out if the download drags on
         behind.forEach(el => { el.inert = true; });
         skip.addEventListener('click', leave);
         addEventListener('keydown', onKey);
@@ -93,22 +100,27 @@ $('[data-copy]').addEventListener('click', e => copy(e.currentTarget.dataset.cop
             $('canvas', box).replaceWith(canvas);
             // Leaving must work while files are still downloading, and a very slow connection should not hold the site hostage.
             // The character downloads alongside the code, not after it.
-            const character = fetch('./assets/avinash.glb').then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('Character missing'))));
+            const character = getCharacter().catch(getCharacter);
             character.catch(() => {});
             const building = loadScene().then(({ createWorld }) => createWorld(canvas, say, character));
-            const patience = new Promise(r => setTimeout(r, mode === 'film' ? 12000 : 40000));
+            const patience = new Promise(r => setTimeout(r, 40000));
             const first = await Promise.race([building, left, patience]);
             if (first?.film) {
                 world = first;
                 box.classList.add('is-running');
+                seen();
                 if (mode === 'ride') { startRide(); await left; }
                 else {
+                    showSkip(5000);                          // let the film play before offering a way out
                     const chosen = new Promise(r => { rideNow.onclick = () => r('ride'); });
                     if (await Promise.race([world.film(), left, chosen]) === 'ride') { startRide(); await left; }
                 }
-            } else building.then(late => late.stop()).catch(() => {});
+            } else {
+                if (first === 'left') seen();
+                building.then(late => late.stop()).catch(() => {});
+            }
         } catch { /* No WebGL or no connection: go straight to the page. */ }
-        try { sessionStorage.setItem('intro', 'seen'); } catch { /* Private mode */ }
+        clearTimeout(skipTimer);
         skip.removeEventListener('click', leave);
         removeEventListener('keydown', onKey);
         box.classList.add('is-leaving');
