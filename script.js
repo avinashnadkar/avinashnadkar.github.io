@@ -499,7 +499,7 @@ const demos = {
 
 {
     const button = $('.music'), label = $('span', button), now = new Date();
-    const LOOP = 38.4, EDGE = 0.1, LOUD = 0.32;              // src/music.py writes the tune with spare sound on both ends, so any 38.4 seconds loop cleanly
+    const LOOP = 40, EDGE = 0.1, LOUD = 0.4;              // src/music.py writes the tune with spare sound on both ends, so any 40 seconds loop cleanly
     let ctx, volume, loading = null, on = false;
     const remember = v => { try { localStorage.setItem('music', v); } catch { /* Private mode */ } };
     const off = () => { try { return localStorage.getItem('music') === 'off'; } catch { return false; } };
