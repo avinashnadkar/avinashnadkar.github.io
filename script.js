@@ -38,7 +38,7 @@ $('[data-copy]').addEventListener('click', e => copy(e.currentTarget.dataset.cop
 {
     const root = document.documentElement, box = $('.titles'), caption = $('.titles-caption'), hintText = $('.titles-hint');
     const skip = $('.titles-skip'), rideNow = $('.titles-ride'), replay = $('[data-replay]'), rideLinks = $$('[data-ride]');
-    const behind = $$('body > *').filter(el => el !== box && el.tagName !== 'SCRIPT');
+    const behind = $$('body > *').filter(el => el !== box && !el.matches('.music') && el.tagName !== 'SCRIPT');
     const chapters = [
         ["Hi, I'm Avinash", 'Welcome to my world', '#about', 'About me'],
         ['AI engineer', 'Agents, RAG and LangGraph', '#skills', 'See my skills'],
@@ -493,4 +493,50 @@ const demos = {
 {
     const early = new IntersectionObserver(([e]) => { if (e.isIntersecting) { $('.contact img').loading = 'eager'; early.disconnect(); } });
     early.observe($('#projects'));
+}
+
+/* ---------- Christmas music: December 1 to January 6. Browsers only allow sound after a tap, so the first one starts it ---------- */
+
+{
+    const button = $('.music'), label = $('span', button), now = new Date();
+    const LOOP = 38.4, EDGE = 0.1, LOUD = 0.32;              // src/music.py writes the tune with spare sound on both ends, so any 38.4 seconds loop cleanly
+    let ctx, volume, loading = null, on = false;
+    const remember = v => { try { localStorage.setItem('music', v); } catch { /* Private mode */ } };
+    const off = () => { try { return localStorage.getItem('music') === 'off'; } catch { return false; } };
+    const load = async () => {
+        const r = await fetch('./assets/bells.mp3');
+        if (!r.ok) throw new Error('Music missing');
+        const tune = ctx.createBufferSource();
+        tune.buffer = await ctx.decodeAudioData(await r.arrayBuffer());
+        Object.assign(tune, { loop: true, loopStart: EDGE, loopEnd: EDGE + LOOP });
+        tune.connect(volume); tune.start(0, EDGE);
+    };
+    const set = want => {
+        on = want;
+        button.setAttribute('aria-pressed', on);
+        label.textContent = on ? 'Music on' : 'Music off';
+        if (on && !ctx) { ctx = new AudioContext(); volume = ctx.createGain(); volume.gain.value = 0; volume.connect(ctx.destination); }
+        if (!ctx) return;
+        if (on) { ctx.resume(); loading ??= load().catch(() => { loading = null; set(false); }); }
+        volume.gain.cancelScheduledValues(ctx.currentTime);
+        volume.gain.setTargetAtTime(on ? LOUD : 0, ctx.currentTime, on ? 0.6 : 0.12);
+    };
+    const first = e => {
+        if (navigator.userActivation && !navigator.userActivation.isActive) return;
+        if (e.target.closest?.('.music, a[target], a[download], a[href^="mailto"]')) return;     // the button decides for itself, and nobody wants music while leaving
+        stopWaiting();
+        set(true);
+    };
+    const stopWaiting = () => ['click', 'keydown'].forEach(ev => removeEventListener(ev, first, true));
+    if (now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() < 7)) {
+        button.hidden = false;
+        if (!off() && !calm) ['click', 'keydown'].forEach(ev => addEventListener(ev, first, true));
+        button.addEventListener('click', e => {
+            stopWaiting();
+            set(!on);
+            remember(on ? 'on' : 'off');
+            if (e.detail) button.blur();                     // so the space bar still hops the bike
+        });
+        document.addEventListener('visibilitychange', () => { if (ctx) document.hidden || !on ? ctx.suspend() : ctx.resume(); });
+    }
 }

@@ -72,6 +72,18 @@ h1, h2, h3 { font-weight: 650; letter-spacing: -.02em; line-height: 1.08; text-w
 .intro body { overflow: hidden; }
 .intro .name-line span { animation-play-state: paused !important; }
 
+/* Christmas music: stays in one place, over the 3D world and the page */
+.music {
+    position: fixed; z-index: 60; right: var(--gutter); bottom: max(88px, calc(env(safe-area-inset-bottom) + 72px));
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px;
+    font-size: 1rem; font-weight: 600; color: var(--chalk); background: rgb(10 17 48 / .85); border: 1px solid rgb(169 200 245 / .35);
+}
+.music svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; transform-origin: 50% 12%; }
+.music[aria-pressed=true] { color: var(--sun); }
+.music[aria-pressed=true] svg { animation: ring 1.2s ease-in-out infinite; }
+.music[aria-pressed=true] .music-off { display: none; }
+@keyframes ring { 25% { transform: rotate(11deg); } 75% { transform: rotate(-11deg); } }
+
 /* Header and dock */
 .top { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; justify-content: flex-end; padding: 22px var(--gutter); }
 .top-links { display: flex; gap: 28px; }
@@ -277,6 +289,8 @@ footer { position: relative; margin-top: 64px; font-size: 1.0625rem; font-weight
     .titles .btn { position: relative; min-height: 36px; padding: 0 13px; border-radius: 10px; font-size: .875rem; }
     .titles .btn::after { content: ''; position: absolute; inset: -5px; }   /* small to look at, still easy to tap */
     .titles-actions { gap: 10px; }
+    .music { padding: 0 10px; }
+    .music span { display: none; }
     .demo { min-height: 420px; }
 }
 /* Phones on their side */
