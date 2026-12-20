@@ -12,14 +12,6 @@ function loop(el, fn) {
     return wake;
 }
 
-function fit(canvas) {
-    const dpr = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
-    canvas.width = w * dpr; canvas.height = h * dpr;
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return [ctx, w, h];
-}
-
 const touch = matchMedia('(hover: none)').matches;
 const loadScene = () => import('./assets/scene.js').catch(() => import('./assets/scene.js?retry'));       // three.js is only fetched for the intro and the ride
 const startIntro = document.documentElement.classList.contains('intro');
@@ -45,7 +37,7 @@ $('[data-copy]').addEventListener('click', e => copy(e.currentTarget.dataset.cop
         ['Software developer', 'Java, Spring Boot, Node.js and React', '#projects', 'See my projects'],
         ['Footballer', 'Always up for a match'],
         ['Bike lover', 'Two wheels over four'],
-        ['AI Software Engineer', "Let's build something together", '#contact', 'Get in touch'],
+        ['Forward Deployed Engineer', "Let's build something together", '#contact', 'Get in touch'],
         ['Open country', 'No walls, just ride', '', 'Back to town'],
     ];
     let busy = false, skipTimer = 0;
@@ -355,144 +347,11 @@ if (!calm) {
     });
 }
 
-/* ---------- Project demos ---------- */
-
-const demos = {
-    chat(el) {
-        el.innerHTML = `<div class="chat" role="log" aria-label="Demo chat"><p>Hey, welcome to the group.</p><p class="me">Is this thing live?</p><p>This one is a toy. Say something anyway.</p></div>
-            <form class="chat-form"><input aria-label="Message" placeholder="Write a message" maxlength="140" autocomplete="off"><button>Send</button></form>`;
-        const log = $('.chat', el), input = $('input', el);
-        const replies = ['Got it. In the real app, Socket.IO sends that to everyone in the group.', 'Nice. Messages there are stored in MongoDB.', 'You would also need to sign in first. That part uses JWT.', 'Open the live demo to try it with a friend.'];
-        let n = 0;
-        const add = (text, me) => {
-            const p = document.createElement('p');
-            p.textContent = text;
-            if (me) p.className = 'me';
-            log.append(p);
-            while (log.children.length > 6) log.firstChild.remove();
-        };
-        $('form', el).addEventListener('submit', e => {
-            e.preventDefault();
-            const text = input.value.trim();
-            if (!text) return;
-            add(text, true);
-            input.value = '';
-            setTimeout(() => add(replies[n++ % replies.length]), 700);
-        });
-    },
-
-    shop(el) {
-        const items = [
-            ['Soap', '<rect x="14" y="92" width="92" height="58" rx="20" fill="#ffffff"/><rect x="32" y="110" width="56" height="22" rx="11" fill="#24409c"/>'],
-            ['Lotion', '<path d="M52 30h30v8H66v16H52z" fill="#0c1440"/><rect x="28" y="54" width="64" height="96" rx="14" fill="#24409c"/><rect x="28" y="88" width="64" height="30" fill="#ffffff"/>'],
-            ['Candle', '<path d="M60 44c12 14 10 26 0 26s-12-12 0-26z" fill="#ffd02e"/><rect x="58" y="68" width="4" height="16" fill="#0c1440"/><rect x="20" y="82" width="80" height="68" rx="10" fill="#0c1440"/><rect x="20" y="104" width="80" height="24" fill="#ffffff"/>'],
-        ];
-        el.innerHTML = `<div class="shelf">${items.map(([name, art]) => `<button type="button" aria-label="Add ${name} to cart"><svg viewBox="0 0 120 152" aria-hidden="true">${art}</svg>Add ${name.toLowerCase()}</button>`).join('')}</div>
-            <div class="cart"><span role="status">Your cart is empty. Pick something.</span><button type="button" hidden>Empty cart</button></div>`;
-        const count = [0, 0, 0], status = $('[role=status]', el), clear = $('.cart button', el);
-        const show = () => {
-            const list = items.map(([name], i) => count[i] && `${count[i]} ${name.toLowerCase()}`).filter(Boolean).join(', ');
-            status.textContent = list ? `In your cart: ${list}` : 'Your cart is empty. Pick something.';
-            clear.hidden = !list;
-        };
-        $$('.shelf button', el).forEach((b, i) => b.addEventListener('click', () => { count[i]++; show(); }));
-        clear.addEventListener('click', () => { count.fill(0); show(); });
-    },
-
-    social(el) {
-        const heart = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5 4.2 12.7a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1z"/></svg>';
-        const post = (text, who) => {
-            const div = document.createElement('div');
-            div.className = 'post';
-            div.innerHTML = `<strong></strong><p></p><button type="button" aria-pressed="false">${heart}<span>Like</span></button>`;
-            $('strong', div).textContent = who;
-            $('p', div).textContent = text;
-            $('button', div).addEventListener('click', e => {
-                const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true';
-                b.setAttribute('aria-pressed', on);
-                $('span', b).textContent = on ? 'Liked' : 'Like';
-            });
-            return div;
-        };
-        el.innerHTML = '<div class="feed"></div><form class="chat-form"><input aria-label="New post" placeholder="What is happening?" maxlength="100" autocomplete="off"><button>Post</button></form>';
-        const feed = $('.feed', el), input = $('input', el);
-        feed.append(post('Recruiters who scroll this far have excellent taste.', 'Demo account'), post('Press the heart. It is the whole point.', 'Demo account'));
-        $('form', el).addEventListener('submit', e => {
-            e.preventDefault();
-            const text = input.value.trim();
-            if (!text) return;
-            feed.prepend(post(text, 'You'));
-            feed.children[2]?.remove();
-            input.value = '';
-        });
-    },
-
-    algo(el) {
-        el.innerHTML = '<canvas class="chart" role="img" aria-label="Candlestick chart of random prices with moving-average crossover signals"></canvas><div class="chart-bar"><span></span><button type="button" class="demo-btn">New run</button></div><p class="demo-note">Random prices. Triangles mark where a fast average crosses a slow one.</p>';
-        const canvas = $('canvas', el), label = $('.chart-bar span', el);
-        let bars = [], hover = -1, ctx, w, h;
-        const average = (i, n) => { const s = bars.slice(Math.max(0, i - n + 1), i + 1); return s.reduce((a, b) => a + b.c, 0) / s.length; };
-        const draw = () => {
-            [ctx, w, h] = fit(canvas);
-            const lo = Math.min(...bars.map(b => b.l)), hi = Math.max(...bars.map(b => b.h));
-            const step = w / bars.length, y = v => 16 + (hi - v) / (hi - lo) * (h - 32);
-            bars.forEach((b, i) => {
-                const x = step * (i + .5), up = b.c >= b.o;
-                ctx.globalAlpha = hover < 0 || hover === i ? 1 : .45;
-                ctx.fillStyle = up ? '#ffffff' : '#0c1440';
-                ctx.fillRect(x - .75, y(b.h), 1.5, y(b.l) - y(b.h));
-                ctx.fillRect(x - step * .32, y(Math.max(b.o, b.c)), step * .64, Math.max(2, Math.abs(y(b.o) - y(b.c))));
-            });
-            ctx.globalAlpha = 1;
-            [[4, '#0c1440'], [11, '#24409c']].forEach(([n, color]) => {
-                ctx.beginPath();
-                bars.forEach((_, i) => ctx[i ? 'lineTo' : 'moveTo'](step * (i + .5), y(average(i, n))));
-                ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
-            });
-            for (let i = 11; i < bars.length; i++) {
-                const now = average(i, 4) > average(i, 11), before = average(i - 1, 4) > average(i - 1, 11);
-                if (now === before) continue;
-                const x = step * (i + .5), s = now ? 1 : -1, at = now ? Math.min(h - 12, y(bars[i].l) + 8) : Math.max(12, y(bars[i].h) - 8);
-                ctx.beginPath(); ctx.moveTo(x, at); ctx.lineTo(x - 6, at + 10 * s); ctx.lineTo(x + 6, at + 10 * s);
-                ctx.fillStyle = now ? '#24409c' : '#0c1440'; ctx.fill();
-            }
-            label.textContent = hover < 0 ? 'Hover or tap a candle' : `Open ${bars[hover].o.toFixed(1)}, close ${bars[hover].c.toFixed(1)}`;
-        };
-        const run = () => {
-            let p = 100, drift = 0;
-            hover = -1;
-            bars = Array.from({ length: 34 }, () => {
-                drift = drift * .75 + (Math.random() - .5) * 3;
-                const o = p, c = p = Math.max(20, p + drift + (Math.random() - .5) * 3);
-                return { o, c, h: Math.max(o, c) + Math.random() * 2, l: Math.min(o, c) - Math.random() * 2 };
-            });
-            draw();
-        };
-        const aim = e => { hover = clamp(Math.floor((e.clientX - canvas.getBoundingClientRect().left) / w * bars.length), 0, bars.length - 1); draw(); };
-        canvas.addEventListener('pointermove', aim);
-        canvas.addEventListener('pointerdown', aim);
-        canvas.addEventListener('pointerleave', () => { hover = -1; draw(); });
-        $('button', el).addEventListener('click', run);
-        run();
-        let width = canvas.clientWidth;
-        new ResizeObserver(() => { if (canvas.clientWidth && canvas.clientWidth !== width) { width = canvas.clientWidth; draw(); } }).observe(canvas);
-    },
-};
-{
-    const near = new IntersectionObserver(entries => entries.forEach(e => {
-        if (!e.isIntersecting) return;
-        near.unobserve(e.target);
-        const el = $('.demo', e.target);
-        demos[el.dataset.demo](el);
-    }), { rootMargin: '100% 0px' });
-    $$('.project-cards .slot').forEach(slot => near.observe(slot));
-}
-
-/* ---------- Contact: fetch the sunrise while the projects are on screen, so it is there on arrival ---------- */
+/* ---------- Contact: fetch the sunrise while the skills are on screen, so it is there on arrival ---------- */
 
 {
     const early = new IntersectionObserver(([e]) => { if (e.isIntersecting) { $('.contact img').loading = 'eager'; early.disconnect(); } });
-    early.observe($('#projects'));
+    early.observe($('#skills'));
 }
 
 /* ---------- Christmas music: December 1 to January 6. Browsers only allow sound after a tap, so the first one starts it ---------- */
