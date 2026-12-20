@@ -4444,7 +4444,7 @@ void main() {
         float core = exp(-reach * 85.), halo = exp(-reach * 10.) * (.5 + .7 * noise(at * 8. + vec2(0., -clock * 2.5)));
         vec2 g = at * 24. + vec2(sin(at.y * 6. + clock) * .6, -clock * 3.2), cell = floor(g);
         float h = hash(cell), ember = step(.8, h) * smoothstep(.2, .02, length(fract(g) - .5 - vec2(hash(cell + 3.), hash(cell + 9.)) * .5 + .25)) * exp(-reach * 5.) * (.6 + .4 * sin(clock * 14. + h * 90.));
-        vec3 fire = vec3(1., .07, .05) * halo * .85 + vec3(1., .66, .46) * core * 1.5 + vec3(1., .42, .16) * ember * 1.7;
+        vec3 fire = vec3(0., .36, .95) * halo * .95 + vec3(.5, .95, 1.) * core * 1.5 + vec3(.15, .85, 1.) * ember * 1.7;   // ocean: deep blue, foam and spray
         vec3 lit = min(gl_FragColor.rgb * (1. - .55 * exp(-max(d, 0.) * 13.)) * world + fire, 1.);
         gl_FragColor = vec4(lit, max(world, min(1., max(core, halo * .45))));
     } else gl_FragColor.a = 1.;
